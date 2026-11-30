@@ -87,10 +87,32 @@ def subset_font(file: str, text: str) -> str:
     """Return a base64 WOFF of `file` containing only the glyphs in `text`."""
     chars = "".join(sorted(set(text) | set(" .,:-–·/@()+0123456789")))
     key = (file, chars)
+
     if key in _font_cache:
         return _font_cache[key]
-    out = io.BytesIO()
+
     tmp = ROOT / "cards" / f".{file}.woff"
+
     subprocess.run(
-        [sys.executable, "-m", "fontTools.subset", str(FONTS / file),
-         f"--text={chars}", "--flavor=woff", "--with-zopfli" if False else "--no-hinting",
+        [
+            sys.executable,
+            "-m",
+            "fontTools.subset",
+            str(FONTS / file),
+            f"--text={chars}",
+            "--flavor=woff",
+            "--no-hinting",
+            "--desubroutinize",
+            "--layout-features=kern,liga,tnum",
+            f"--output-file={tmp}",
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+    data = base64.b64encode(tmp.read_bytes()).decode()
+    tmp.unlink()
+
+    _font_cache[key] = data
+    return data
+
